@@ -5,7 +5,7 @@ import SearchForm, { SearchParams } from "@/components/SearchForm";
 import ResultsTable, { Creator } from "@/components/ResultsTable";
 import { supabase } from "@/integrations/supabase/client";
 
-const WEBHOOK_URL = "https://use12.app.n8n.cloud/webhook/d283a85e-7554-474a-82d3-e4bc9e3b917e";
+const WEBHOOK_URL = "https://use12.app.n8n.cloud/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e";
 
 const Index = () => {
   const [results, setResults] = useState<Creator[]>([]);
