@@ -5,7 +5,10 @@ import SearchForm, { SearchParams } from "@/components/SearchForm";
 import ResultsTable, { Creator } from "@/components/ResultsTable";
 import { supabase } from "@/integrations/supabase/client";
 
-const WEBHOOK_URL = "https://use12.app.n8n.cloud/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e";
+// In dev mode, use the Vite proxy to bypass CORS. In production, use the env variable or direct URL.
+const WEBHOOK_URL = import.meta.env.DEV
+  ? "/api/webhook"
+  : (import.meta.env.VITE_WEBHOOK_URL || "https://use12.app.n8n.cloud/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e");
 
 const Index = () => {
   const [results, setResults] = useState<Creator[]>([]);
@@ -43,7 +46,58 @@ const Index = () => {
       if (!res.ok) throw new Error(`Webhook returned ${res.status}`);
 
       const data = await res.json();
-      const creators: Creator[] = Array.isArray(data) ? data : [];
+      console.log("Raw webhook response:", data);
+      
+      let rawItems: any[] = [];
+      if (Array.isArray(data)) {
+        rawItems = data;
+      } else if (data && typeof data === 'object') {
+        console.log("Response keys:", Object.keys(data));
+        
+        // 1. Check for an explicit array property (already doing, but being more thorough)
+        const arrayKey = Object.keys(data).find(key => Array.isArray((data as any)[key]));
+        if (arrayKey) {
+          rawItems = (data as any)[arrayKey];
+          console.log(`Found array in property: ${arrayKey}`);
+        } else {
+          // 2. Check if the object IS a collection of items (e.g., { "0": {...}, "1": {...} })
+          // If most values look like creators, treat it as an array
+          const values = Object.values(data);
+          const looksLikeCreators = values.every(v => v && typeof v === 'object' && ((v as any).name || (v as any).profile_url || (v as any).json));
+          
+          if (looksLikeCreators && values.length > 0) {
+            rawItems = values;
+            console.log("Treating object values as items array");
+          } else {
+            // 3. Fallback to single object
+            rawItems = [data];
+          }
+        }
+      }
+      
+      console.log(`Found ${rawItems.length} raw items to process`);
+
+      // Map fields, handling both direct objects and items wrapped in { json: ... }
+      const creators: Creator[] = rawItems
+        .map((item: any) => {
+          const source = (item && item.json) ? item.json : item;
+          if (!source || (!source.name && !source.profile_url)) return null;
+
+          return {
+            name: source.name || "Unknown Creator",
+            profile_url: source.profile_url || "#",
+            follower_count: source.follower_count || 0,
+            videos_count: source.videos_count || source.videos_cout || 0,
+            contact_info: source.contact_info || "No contact info",
+            country: source.country || "Unknown",
+            language: source.language || "Unknown",
+            gender: source.gender || "Unknown",
+            niche: source.niche || "General",
+          } as Creator;
+        })
+        .filter((c): c is Creator => c !== null);
+      
+      console.log(`Successfully mapped ${creators.length} creators`);
       setResults(creators);
 
       if (creators.length > 0) {
@@ -52,8 +106,22 @@ const Index = () => {
         toast.info("No creators found. Try adjusting your filters.");
       }
     } catch (err: any) {
-      console.error(err);
-      toast.error("Error connecting to webhook. Please try again.");
+      console.error("Webhook error:", err);
+      
+      let message = "Error connecting to webhook.";
+      if (err.message?.includes("Webhook returned 404")) {
+        message = "Webhook not found (404). If using a test URL, click 'Execute Workflow' in n8n first. Otherwise, check your URL.";
+      } else if (err.message?.includes("Webhook returned")) {
+        message = `Webhook Error: ${err.message}`;
+      } else if (err.name === "TypeError" && err.message === "Failed to fetch") {
+        message = "Connection blocked (CORS). Enable 'Access-Control-Allow-Origin: *' in your n8n Webhook node options.";
+      } else if (err instanceof SyntaxError) {
+        message = "Invalid response from webhook. Ensure n8n is sending a valid JSON array or object.";
+      }
+      
+      toast.error(message, {
+        duration: 6000,
+      });
     } finally {
       setIsLoading(false);
     }
