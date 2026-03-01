@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 // In dev mode, use the Vite proxy to bypass CORS. In production, use the env variable or direct URL.
 const WEBHOOK_URL = import.meta.env.DEV
   ? "/api/webhook"
-  : (import.meta.env.VITE_WEBHOOK_URL || "https://use12.app.n8n.cloud/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e");
+  : (import.meta.env.VITE_WEBHOOK_URL || "http://localhost:5678/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e");
 
 const Index = () => {
   const [results, setResults] = useState<Creator[]>([]);
@@ -40,20 +40,20 @@ const Index = () => {
       const res = await fetch(WEBHOOK_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(params),
+        body: JSON.stringify({ action: "search", ...params }),
       });
 
       if (!res.ok) throw new Error(`Webhook returned ${res.status}`);
 
       const data = await res.json();
       console.log("Raw webhook response:", data);
-      
+
       let rawItems: any[] = [];
       if (Array.isArray(data)) {
         rawItems = data;
       } else if (data && typeof data === 'object') {
         console.log("Response keys:", Object.keys(data));
-        
+
         // 1. Check for an explicit array property (already doing, but being more thorough)
         const arrayKey = Object.keys(data).find(key => Array.isArray((data as any)[key]));
         if (arrayKey) {
@@ -64,7 +64,7 @@ const Index = () => {
           // If most values look like creators, treat it as an array
           const values = Object.values(data);
           const looksLikeCreators = values.every(v => v && typeof v === 'object' && ((v as any).name || (v as any).profile_url || (v as any).json));
-          
+
           if (looksLikeCreators && values.length > 0) {
             rawItems = values;
             console.log("Treating object values as items array");
@@ -74,7 +74,7 @@ const Index = () => {
           }
         }
       }
-      
+
       console.log(`Found ${rawItems.length} raw items to process`);
 
       // Map fields, handling both direct objects and items wrapped in { json: ... }
@@ -96,7 +96,7 @@ const Index = () => {
           } as Creator;
         })
         .filter((c): c is Creator => c !== null);
-      
+
       console.log(`Successfully mapped ${creators.length} creators`);
       setResults(creators);
 
@@ -107,7 +107,7 @@ const Index = () => {
       }
     } catch (err: any) {
       console.error("Webhook error:", err);
-      
+
       let message = "Error connecting to webhook.";
       if (err.message?.includes("Webhook returned 404")) {
         message = "Webhook not found (404). If using a test URL, click 'Execute Workflow' in n8n first. Otherwise, check your URL.";
@@ -118,7 +118,7 @@ const Index = () => {
       } else if (err instanceof SyntaxError) {
         message = "Invalid response from webhook. Ensure n8n is sending a valid JSON array or object.";
       }
-      
+
       toast.error(message, {
         duration: 6000,
       });

@@ -13,10 +13,10 @@ export default defineConfig(({ mode }) => ({
     },
     proxy: {
       '/api/webhook': {
-        target: 'https://use12.app.n8n.cloud',
+        target: 'http://localhost:5678',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/webhook/, '/webhook-test/d283a85e-7554-474a-82d3-e4bc9e3b917e'),
-        secure: true,
+        secure: false,
       },
     },
   },

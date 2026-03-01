@@ -7,13 +7,151 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
+      campaigns: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          status: 'active' | 'paused' | 'completed' | 'archived'
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          status?: 'active' | 'paused' | 'completed' | 'archived'
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          status?: 'active' | 'paused' | 'completed' | 'archived'
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      creators: {
+        Row: {
+          id: string
+          campaign_id: string
+          name: string
+          profile_url: string
+          follower_count: number
+          videos_count: number
+          contact_info: string | null
+          country: string | null
+          language: string | null
+          gender: string | null
+          niche: string | null
+          platform: string | null
+          status: 'discovered' | 'selected' | 'contacted' | 'replied' | 'rejected' | 'converted'
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          campaign_id: string
+          name: string
+          profile_url: string
+          follower_count?: number
+          videos_count?: number
+          contact_info?: string | null
+          country?: string | null
+          language?: string | null
+          gender?: string | null
+          niche?: string | null
+          platform?: string | null
+          status?: 'discovered' | 'selected' | 'contacted' | 'replied' | 'rejected' | 'converted'
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          campaign_id?: string
+          name?: string
+          profile_url?: string
+          follower_count?: number
+          videos_count?: number
+          contact_info?: string | null
+          country?: string | null
+          language?: string | null
+          gender?: string | null
+          niche?: string | null
+          platform?: string | null
+          status?: 'discovered' | 'selected' | 'contacted' | 'replied' | 'rejected' | 'converted'
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creators_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      outreach_messages: {
+        Row: {
+          id: string
+          creator_id: string
+          campaign_id: string
+          message_text: string
+          client_notes: string | null
+          outreach_channel: 'email' | 'instagram_dm' | 'tiktok_dm' | 'whatsapp' | 'other'
+          ai_model_used: string | null
+          status: 'draft' | 'approved' | 'sent' | 'failed' | 'replied'
+          sent_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          creator_id: string
+          campaign_id: string
+          message_text: string
+          client_notes?: string | null
+          outreach_channel?: 'email' | 'instagram_dm' | 'tiktok_dm' | 'whatsapp' | 'other'
+          ai_model_used?: string | null
+          status?: 'draft' | 'approved' | 'sent' | 'failed' | 'replied'
+          sent_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          creator_id?: string
+          campaign_id?: string
+          message_text?: string
+          client_notes?: string | null
+          outreach_channel?: 'email' | 'instagram_dm' | 'tiktok_dm' | 'whatsapp' | 'other'
+          ai_model_used?: string | null
+          status?: 'draft' | 'approved' | 'sent' | 'failed' | 'replied'
+          sent_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_messages_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "creators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       search_history: {
         Row: {
           country: string
@@ -26,6 +164,7 @@ export type Database = {
           min_followers: number
           min_videos: number
           platform: string
+          campaign_id: string | null
         }
         Insert: {
           country: string
@@ -38,6 +177,7 @@ export type Database = {
           min_followers?: number
           min_videos?: number
           platform: string
+          campaign_id?: string | null
         }
         Update: {
           country?: string
@@ -50,8 +190,17 @@ export type Database = {
           min_followers?: number
           min_videos?: number
           platform?: string
+          campaign_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "search_history_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
     Views: {
